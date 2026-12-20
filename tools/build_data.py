@@ -14,9 +14,16 @@ DATA = os.path.join(ROOT, "data")
 PARTS_DIR = os.path.join(DATA, "parts")
 JS_DIR = os.path.join(ROOT, "js")
 
-PARTS = ["part-A.json", "part-B.json", "part-C.json", "part-D.json", "part-E.json", "part-F.json"]
+PARTS = [
+    "part-A.json", "part-B.json", "part-C.json", "part-D.json", "part-E.json", "part-F.json",
+    "part-G.json", "part-H.json", "part-I.json", "part-J.json", "part-K.json", "part-L.json"
+]
 
-CATS = {"陕味主食", "陕味小吃", "陕味家常菜", "家常热菜", "家常凉菜", "家常主食", "汤羹", "家常小吃"}
+CATS = {
+    "陕味主食", "陕味小吃", "陕味家常菜",
+    "家常热菜", "家常凉菜", "家常主食", "汤羹", "家常小吃",
+    "腊味腌菜", "川湘家常", "南北风味", "干锅砂锅", "粥品甜水", "烘焙简餐"
+}
 TYPES = {"荤菜", "素菜", "主食", "汤羹", "小吃"}
 CW = {"stove", "pan", "ricecooker", "steamer", "pressure", "microwave", "oven", "airfryer"}
 UNITS = {"g", "ml", "个", "根", "瓣", "片", "张", "块", "只", "把", "勺", "碗", "杯", "颗", "朵", "段", "节", "粒", "罐", "盒", "袋", "卷", "枚"}
@@ -35,6 +42,7 @@ def load_json(path):
 def main():
     ing = load_json(os.path.join(DATA, "ingredients.json"))
     ing_names = {i["name"] for i in ing["ingredients"]}
+    pantry_names = {p.strip().lower() for p in ing.get("pantry", [])}
 
     errors = []
     recipes = []
@@ -81,6 +89,8 @@ def main():
                 for m in r["main"]:
                     if m.get("name") not in ing_names:
                         errors.append(f"[{pf}] {n}: 主料不在食材表: {m.get('name')}")
+                    elif str(m.get("name", "")).strip().lower() in pantry_names:
+                        errors.append(f"[{pf}] {n}: 基础调料不应放在 main: {m.get('name')}")
                     if not isinstance(m.get("qty"), (int, float)) or m.get("qty") <= 0:
                         errors.append(f"[{pf}] {n}: 主料 qty 非法 {m}")
                     if m.get("unit") not in UNITS:

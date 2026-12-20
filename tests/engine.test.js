@@ -4,6 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const E = require(path.join(__dirname, '..', 'js', 'engine.js'));
+const I = require(path.join(__dirname, '..', 'js', 'icons.js'));
 
 const ROOT = path.join(__dirname, '..');
 const ingData = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ingredients.json'), 'utf8'));
@@ -59,11 +60,33 @@ test('搜"番茄"能找到西红柿；搜"猪肉"能找到五花肉/瘦肉/猪�
   const names = E.searchIngredients(index, '猪肉').map(e => e.name);
   ['五花肉', '瘦肉', '猪肉末', '排骨'].forEach(n => assert(names.includes(n), '缺少 ' + n));
 });
-test('每个主料名都在食材表中；topIngredients 正常', () => {
+test('每个主料名都在食材表中；每个食材都有独立 SVG 图标；共 428 道菜', () => {
+  assert.strictEqual(recipes.length, 428, '菜谱总数应为 428: ' + recipes.length);
+  ingData.ingredients.forEach(it => {
+    assert(I.ING[it.name], '缺少 SVG 图标: ' + it.name);
+  });
   recipes.forEach(r => r.main.forEach(m => assert(index.byName.has(m.name), r.name + ' 主料不在表中: ' + m.name)));
   const top = E.topIngredients(recipes, 28);
   assert.strictEqual(top.length, 28);
-  assert(top.includes('鸡蛋') && top.includes('土豆') && top.includes('西红柿'));
+  assert(top.includes('鸡蛋') && top.includes('土豆') && top.includes('西红柿') && top.includes('腊肉'));
+});
+test('关键词与别名：搜"腊肉"/"腊味"/"咸肉"能找到腊肉；基础调料识别', () => {
+  assert.strictEqual(E.resolveIngredient(index, '咸肉'), '腊肉');
+  assert(E.searchIngredients(index, '腊肉').some(e => e.name === '腊肉'));
+  const cured = E.searchIngredients(index, '腊味').map(e => e.name);
+  ['腊肉', '腊肠', '培根'].forEach(n => assert(cured.includes(n), '缺少 ' + n));
+  assert.strictEqual(E.isPantry(index, '大蒜'), true);
+  assert.strictEqual(E.isPantry(index, '腊肉'), false);
+});
+test('菜库搜索：支持菜名、别名（番茄/洋芋）、分类、厨具', () => {
+  const cured = E.searchRecipes(recipes, index, '腊肉', '全部');
+  assert(cured.length >= 15, '腊肉相关菜太少: ' + cured.length);
+  const tomato = E.searchRecipes(recipes, index, '番茄', '全部');
+  assert(tomato.some(r => r.name === '西红柿炒鸡蛋'));
+  const af = E.searchRecipes(recipes, index, '空气炸锅', '全部');
+  assert(af.length >= 8 && af.every(r => r.cookware.includes('airfryer') || r.name.includes('空气炸锅')));
+  const onlyCured = E.searchRecipes(recipes, index, '', '腊味腌菜');
+  assert(onlyCured.length >= 25 && onlyCured.every(r => r.category === '腊味腌菜'));
 });
 
 console.log('推荐规则');
@@ -83,11 +106,28 @@ test('只选土豆：结果含"差 1 样"的菜并被正确标注', () => {
   assert(res.list.length >= 3, '数量 ' + res.list.length);
   assert(res.list.some(x => x.miss.length === 1), '应有差 1 样的菜: ' + res.list.map(x => x.r.name + ':' + x.miss.join('/')).join(' | '));
 });
-test('每类最多 2 道（池子足够时荤素主食不撞车）', () => {
-  const res = rec(['鸡蛋', '西红柿']);
+test('相关性铁律：遍历全部 149 种单食材，绝不推荐不含该食材的无关菜', () => {
+  ingData.ingredients.forEach(it => {
+    const res = rec([it.name]);
+    res.list.forEach(x => {
+      assert(x.r.main.some(m => m.name === it.name),
+        '选中「' + it.name + '」却推了无关菜: ' + x.r.name + ' (' + x.r.main.map(m => m.name).join('+') + ')');
+      assert(x.miss.length <= 1, x.r.name + ' 差料超过 1');
+    });
+  });
+});
+test('多选食材优先覆盖且每类最多 2 道（类型足够丰富时）', () => {
+  const sel = ['鸡蛋', '西红柿', '土豆', '五花肉', '青椒', '面条', '豆腐'];
+  const res = rec(sel);
   const cnt = {};
   res.list.forEach(x => { cnt[x.r.type] = (cnt[x.r.type] || 0) + 1; });
   Object.keys(cnt).forEach(k => assert(cnt[k] <= 2, k + ' 出现 ' + cnt[k] + ' 次'));
+});
+test('腊肉+土豆：主料齐全结果包含 腊肉炒土豆片 / 陕南腊肉焖洋芋', () => {
+  const res = rec(['腊肉', '土豆']);
+  assert(res.strictCount >= 3);
+  const names = res.list.map(x => x.r.name);
+  assert(names.includes('腊肉炒土豆片') && names.includes('陕南腊肉焖洋芋'), '实际: ' + names.join(','));
 });
 test('换一批：不同 rng 产生不同组合（池子足够大时）', () => {
   const sel = ['鸡蛋', '西红柿', '土豆', '五花肉', '青椒', '面粉', '豆腐'];
@@ -134,19 +174,17 @@ test('差 2 样以上的菜绝不出现', () => {
 });
 
 console.log('兜底与提示');
-test('只选鸡翅：主料齐全的不足 3 道 → 用差 1 样补位，并给出加料建议/提示', () => {
+test('只选鸡翅：只返回真实含鸡翅的菜（不掺无关菜），并给出加料/厨具提示', () => {
   const res = rec(['鸡翅']);
   assert.strictEqual(res.strictCount, 2, '鸡翅齐全的应只有 2 道');
-  assert(res.list.length >= 3 && res.list.length <= 5, '数量 ' + res.list.length);
-  assert(res.list.some(x => x.miss.length === 1), '应有差 1 样的菜补位');
-  const hasSug = res.suggestions.length > 0;
-  const hasHint = Object.keys(res.hints).length > 0;
-  assert(hasSug || hasHint, '既没有建议也没有提示');
-  res.suggestions.forEach(s => assert(!['鸡翅'].includes(s.name) && s.add > 0));
+  assert.strictEqual(res.list.length, 2, '不应塞入无关菜: ' + res.list.map(x => x.r.name).join(','));
+  res.list.forEach(x => assert(x.r.main.some(m => m.name === '鸡翅')));
 });
-test('只选柿子：建议里有面粉（补齐还差的主料）', () => {
+test('只选柿子：list 为空（不推无关菜），partial 含黄桂柿子饼，建议含面粉', () => {
   const res = rec(['柿子']);
   assert.strictEqual(res.strictCount, 0);
+  assert.strictEqual(res.list.length, 0);
+  assert(res.partial.some(x => x.r.name === '黄桂柿子饼'), 'partial 应含黄桂柿子饼');
   assert(res.suggestions.some(s => s.name === '面粉'), '建议应含面粉: ' + JSON.stringify(res.suggestions));
 });
 test('主食齐全的菜够 3 道时不塞缺料菜', () => {

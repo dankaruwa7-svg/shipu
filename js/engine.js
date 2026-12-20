@@ -99,6 +99,47 @@
     return index.aliasMap.get(n) || null;
   }
 
+  function isPantry(index, text) {
+    var n = normalize(text);
+    return !!(n && index && index.pantry && index.pantry.has(n));
+  }
+
+  /* 搜索菜谱：按菜名、简介、分类、类型、厨具或主料名/别名/关键词匹配 */
+  function searchRecipes(recipes, index, query, category) {
+    var q = normalize(query);
+    var cat = category && category !== '全部' ? category : '';
+    var resolved = q && index ? resolveIngredient(index, q) : null;
+    // 同时找出别名/关键词命中 query 的规范食材名集合
+    var ingHits = new Set();
+    if (q && index) {
+      searchIngredients(index, q).forEach(function (e) { ingHits.add(e.name); });
+    }
+    var out = [];
+    for (var i = 0; i < recipes.length; i++) {
+      var r = recipes[i];
+      if (cat && r.category !== cat) continue;
+      if (!q) { out.push({ r: r, rank: 0 }); continue; }
+      var rn = normalize(r.name);
+      var rd = normalize(r.desc);
+      var rc = normalize(r.category);
+      var rt = normalize(r.type);
+      var cwNames = (r.cookware || []).map(function (id) {
+        return COOKWARE_BY_ID[id] ? COOKWARE_BY_ID[id].short : id;
+      }).join(' ');
+      var rank = 0;
+      if (rn === q) rank = 100;
+      else if (rn.indexOf(q) !== -1) rank = 80;
+      else if (resolved && (r.main || []).some(function (m) { return m.name === resolved; })) rank = 70;
+      else if ((r.main || []).some(function (m) { return normalize(m.name).indexOf(q) !== -1 || ingHits.has(m.name); })) rank = 60;
+      else if (rc.indexOf(q) !== -1 || rt.indexOf(q) !== -1) rank = 40;
+      else if (normalize(cwNames).indexOf(q) !== -1) rank = 35;
+      else if (rd.indexOf(q) !== -1) rank = 20;
+      if (rank > 0) out.push({ r: r, rank: rank });
+    }
+    if (q) out.sort(function (a, b) { return b.rank - a.rank || a.r.time - b.r.time; });
+    return out.map(function (x) { return x.r; });
+  }
+
   /* 出现频率最高的主料（用于首页"常用"分类） */
   function topIngredients(recipes, n) {
     var count = {};
@@ -116,6 +157,12 @@
     return new Set();
   }
 
+  function matchedNames(recipe, selected) {
+    return (recipe.main || []).filter(function (m) {
+      return selected.has(m.name);
+    }).map(function (m) { return m.name; });
+  }
+
   function missingNames(recipe, selected, pantry) {
     return (recipe.main || []).filter(function (m) {
       return !selected.has(m.name) && !pantry.has(normalize(m.name));
@@ -124,9 +171,11 @@
 
   function countPool(recipes, selected, pantry, cookwareOk, timeOk, spicyOk) {
     var c = 0;
+    var needMatch = selected.size > 0;
     for (var i = 0; i < recipes.length; i++) {
       var r = recipes[i];
       if (!cookwareOk(r) || !timeOk(r) || !spicyOk(r)) continue;
+      if (needMatch && matchedNames(r, selected).length === 0) continue;
       if (missingNames(r, selected, pantry).length <= 1) c++;
     }
     return c;
@@ -147,6 +196,7 @@
     var rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
     var limit = opts.limit || 5;
     var target = 3;
+    var needMatch = selected.size > 0;
 
     function cookOK(r) { return r.cookware.every(function (c) { return cookware.has(c); }); }
     function timeOK(r, mt) { return mt === Infinity || r.time <= mt; }
@@ -158,81 +208,106 @@
 
     var strict = [];
     var near = [];
+    var partial = [];
     feasible.forEach(function (r) {
+      var matched = matchedNames(r, selected);
+      if (needMatch && matched.length === 0) return; // 关键修复：必须至少命中 1 样已选食材，绝不推荐无关菜
       var miss = missingNames(r, selected, pantry);
-      if (miss.length === 0) strict.push({ r: r, miss: miss });
-      else if (miss.length === 1) near.push({ r: r, miss: miss });
+      if (miss.length === 0) strict.push({ r: r, miss: miss, matched: matched });
+      else if (miss.length === 1) near.push({ r: r, miss: miss, matched: matched });
+      else if (miss.length === 2) partial.push({ r: r, miss: miss, matched: matched });
     });
 
     function score(item) {
       var r = item.r;
-      var s = item.miss.length === 0 ? 100 : 30;
-      s += (4 - Math.min(4, (r.main || []).length)) * 2;
+      var mainLen = Math.max(1, (r.main || []).length);
+      var matchCnt = item.matched.length;
+      var s = item.miss.length === 0 ? 100 : (item.miss.length === 1 ? 35 : 0);
+      // 命中已选食材越多、占比越高，排序越靠前
+      s += matchCnt * 10;
+      s += (matchCnt / mainLen) * 12;
       s += r.time <= 20 ? 4 : (r.time <= 40 ? 2 : 0);
-      s += rng() * 30;
+      s += rng() * 16;
       return s;
     }
     strict.forEach(function (x) { x.score = score(x); });
     near.forEach(function (x) { x.score = score(x); });
+    partial.forEach(function (x) { x.score = score(x); });
     strict.sort(function (a, b) { return b.score - a.score; });
     near.sort(function (a, b) { return b.score - a.score; });
+    partial.sort(function (a, b) { return b.score - a.score; });
 
-    /* 主料齐全的已有 3 道以上时只推齐全的；不足 3 道时才用"差 1 样"的补位 */
+    /* 主料齐全的已有 3 道以上时只推齐全的；不足 3 道时才用"差 1 样但至少命中 1 样已选食材"的补位 */
     var pool = strict.length >= target ? strict : strict.concat(near);
     var picked = [];
+    var pickedSet = new Set();
     var typeCount = {};
+    var coveredIng = new Set();
     function pick(item) {
       picked.push(item);
+      pickedSet.add(item);
       var t = item.r.type || '其他';
       typeCount[t] = (typeCount[t] || 0) + 1;
+      item.matched.forEach(function (n) { coveredIng.add(n); });
     }
     var i;
-    /* 第一轮：每种类型先来一道（荤素主食不撞车） */
+    /* 第一轮：尽量先覆盖多种已选食材（选了腊肉+土豆，就尽量既推腊肉菜也推土豆菜），同时兼顾类型不撞车 */
+    if (selected.size >= 2) {
+      for (i = 0; i < pool.length && picked.length < limit; i++) {
+        if (pickedSet.has(pool[i])) continue;
+        var hasNewIng = pool[i].matched.some(function (n) { return !coveredIng.has(n); });
+        var t0 = pool[i].r.type || '其他';
+        if (hasNewIng && (typeCount[t0] || 0) < 2) pick(pool[i]);
+      }
+    }
+    /* 第二轮：每种类型先来一道（荤素主食不撞车） */
     for (i = 0; i < pool.length && picked.length < limit; i++) {
+      if (pickedSet.has(pool[i])) continue;
       var t1 = pool[i].r.type || '其他';
       if (!typeCount[t1]) pick(pool[i]);
     }
-    /* 第二轮：每种类型最多 2 道 */
+    /* 第三轮：每种类型最多 2 道 */
     for (i = 0; i < pool.length && picked.length < limit; i++) {
-      if (picked.indexOf(pool[i]) !== -1) continue;
+      if (pickedSet.has(pool[i])) continue;
       var t2 = pool[i].r.type || '其他';
       if ((typeCount[t2] || 0) < 2) pick(pool[i]);
     }
-    /* 第三轮：剩余名额按分数补满 */
+    /* 第四轮：剩余名额按分数补满 */
     for (i = 0; i < pool.length && picked.length < limit; i++) {
-      if (picked.indexOf(pool[i]) === -1) pick(pool[i]);
+      if (!pickedSet.has(pool[i])) pick(pool[i]);
     }
 
     var curCount = strict.length + near.length;
 
-    /* 主料齐全的菜不够 3 道时：给出"加料建议"与"放宽条件"提示 */
+    /* 主料齐全的菜不够 3 道时：给出仅针对已选食材相关的"加料建议"与"放宽条件"提示 */
     var suggestions = [];
     var hints = {};
     if (strict.length < target) {
-      var cand = new Set();
-      recipes.forEach(function (r) {
-        (r.main || []).forEach(function (m) {
-          if (!selected.has(m.name) && !pantry.has(normalize(m.name))) cand.add(m.name);
-        });
-      });
-      var nearMissing = {};
+      var sugScore = {};
+      var sugDirect = {};
+      // 补齐"还差 1 样"且命中已选食材的菜（最立竿见影）
       near.forEach(function (x) {
-        var key = x.miss[0];
-        nearMissing[key] = (nearMissing[key] || 0) + 1;
+        var g = x.miss[0];
+        if (!selected.has(g) && !pantry.has(normalize(g))) {
+          sugScore[g] = (sugScore[g] || 0) + 1;
+          sugDirect[g] = (sugDirect[g] || 0) + 1;
+        }
       });
-      cand.forEach(function (g) {
-        var sel2 = new Set(selected);
-        sel2.add(g);
-        var cnt = 0;
-        feasible.forEach(function (r) {
-          if (missingNames(r, sel2, pantry).length <= 1) cnt++;
+      // 把"还差 2 样"且命中已选食材的菜拉进"只差 1 样"候选
+      partial.forEach(function (x) {
+        x.miss.forEach(function (g) {
+          if (!selected.has(g) && !pantry.has(normalize(g))) {
+            sugScore[g] = (sugScore[g] || 0) + 1;
+          }
         });
-        /* 新增可做的菜 + 把"还差 1 样"的菜补齐 */
-        var add = (cnt - curCount) + (nearMissing[g] || 0);
-        if (add > 0) suggestions.push({ name: g, add: add });
       });
-      suggestions.sort(function (a, b) { return b.add - a.add || a.name.localeCompare(b.name, 'zh'); });
-      suggestions = suggestions.slice(0, 3);
+      Object.keys(sugScore).forEach(function (g) {
+        suggestions.push({ name: g, add: sugScore[g], direct: sugDirect[g] || 0 });
+      });
+      suggestions.sort(function (a, b) {
+        return b.direct - a.direct || b.add - a.add || a.name.localeCompare(b.name, 'zh');
+      });
+      suggestions = suggestions.slice(0, 4);
 
       if (maxTime !== Infinity) {
         var altT = countPool(recipes, selected, pantry, cookOK, function () { return true; }, spicyOK);
@@ -255,6 +330,7 @@
       list: picked,
       strictCount: strict.length,
       nearCount: near.length,
+      partial: strict.length + near.length === 0 ? partial.slice(0, 5) : [],
       totalFeasible: feasible.length,
       suggestions: suggestions,
       hints: hints
@@ -310,7 +386,10 @@
     buildIndex: buildIndex,
     searchIngredients: searchIngredients,
     resolveIngredient: resolveIngredient,
+    isPantry: isPantry,
+    searchRecipes: searchRecipes,
     topIngredients: topIngredients,
+    matchedNames: matchedNames,
     missingNames: missingNames,
     recommend: recommend,
     scaledQty: scaledQty,

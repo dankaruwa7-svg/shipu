@@ -1,11 +1,12 @@
 /* 今天吃啥 · Service Worker（离线缓存） */
-const CACHE = 'jzc-recipes-v1';
+const CACHE = 'jzc-recipes-v2';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/data-ingredients.js',
   './js/data-recipes.js',
+  './js/icons.js',
   './js/engine.js',
   './js/app.js',
   './manifest.webmanifest',
