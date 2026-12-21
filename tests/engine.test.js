@@ -60,8 +60,9 @@ test('搜"番茄"能找到西红柿；搜"猪肉"能找到五花肉/瘦肉/猪�
   const names = E.searchIngredients(index, '猪肉').map(e => e.name);
   ['五花肉', '瘦肉', '猪肉末', '排骨'].forEach(n => assert(names.includes(n), '缺少 ' + n));
 });
-test('每个主料名都在食材表中；每个食材都有独立 SVG 图标；共 428 道菜', () => {
-  assert.strictEqual(recipes.length, 428, '菜谱总数应为 428: ' + recipes.length);
+test('每个主料名都在食材表中；每个食材都有独立 SVG 图标；共 728 道菜', () => {
+  assert.strictEqual(recipes.length, 728, '菜谱总数应为 728: ' + recipes.length);
+  assert.strictEqual(ingData.ingredients.length, 155, '食材总数应为 155: ' + ingData.ingredients.length);
   ingData.ingredients.forEach(it => {
     assert(I.ING[it.name], '缺少 SVG 图标: ' + it.name);
   });
@@ -69,6 +70,14 @@ test('每个主料名都在食材表中；每个食材都有独立 SVG 图标；
   const top = E.topIngredients(recipes, 28);
   assert.strictEqual(top.length, 28);
   assert(top.includes('鸡蛋') && top.includes('土豆') && top.includes('西红柿') && top.includes('腊肉'));
+});
+test('新增川菜食材与菜库搜索：鸡胗/魔芋/豌豆尖/凉粉/面筋/黄豆/鱼香', () => {
+  ['鸡胗', '魔芋', '豌豆尖', '凉粉', '面筋', '黄豆'].forEach(n => {
+    assert(E.searchIngredients(index, n).some(e => e.name === n), '缺少新食材 ' + n);
+    assert(E.searchRecipes(recipes, index, n, '全部').length >= 5, n + ' 相关菜不足 5 道');
+  });
+  assert(E.searchRecipes(recipes, index, '鱼香', '全部').length >= 7);
+  assert(E.searchRecipes(recipes, index, '川北凉粉', '全部').some(r => r.name === '川北凉粉'));
 });
 test('关键词与别名：搜"腊肉"/"腊味"/"咸肉"能找到腊肉；基础调料识别', () => {
   assert.strictEqual(E.resolveIngredient(index, '咸肉'), '腊肉');
@@ -100,13 +109,20 @@ test('西红柿 + 鸡蛋：给 3–5 道、主料齐全、类型有区分、包�
   const types = new Set(res.list.map(x => x.r.type));
   assert(types.size >= 2, '类型太单一: ' + Array.from(types).join(','));
 });
-test('只选土豆：结果含"差 1 样"的菜并被正确标注', () => {
+test('只选土豆：主料齐全已足 3 道以上（全部含土豆、无缺料菜）', () => {
   const res = rec(['土豆']);
   assertListShape(res, ['土豆']);
-  assert(res.list.length >= 3, '数量 ' + res.list.length);
-  assert(res.list.some(x => x.miss.length === 1), '应有差 1 样的菜: ' + res.list.map(x => x.r.name + ':' + x.miss.join('/')).join(' | '));
+  assert(res.strictCount >= 5, '土豆齐全菜应 >= 5: ' + res.strictCount);
+  assert(res.list.every(x => x.miss.length === 0 && x.r.main.some(m => m.name === '土豆')));
 });
-test('相关性铁律：遍历全部 149 种单食材，绝不推荐不含该食材的无关菜', () => {
+test('只选腊肉：结果含"差 1 样"的腊肉菜并被正确标注', () => {
+  const res = rec(['腊肉']);
+  assertListShape(res, ['腊肉']);
+  assert(res.list.length >= 3, '数量 ' + res.list.length);
+  assert(res.list.every(x => x.r.main.some(m => m.name === '腊肉')));
+  assert(res.list.some(x => x.miss.length === 1), '应有差 1 样的菜');
+});
+test('相关性铁律：遍历全部 155 种单食材，绝不推荐不含该食材的无关菜', () => {
   ingData.ingredients.forEach(it => {
     const res = rec([it.name]);
     res.list.forEach(x => {
@@ -179,6 +195,15 @@ test('只选鸡翅：只返回真实含鸡翅的菜（不掺无关菜），并�
   assert.strictEqual(res.strictCount, 2, '鸡翅齐全的应只有 2 道');
   assert.strictEqual(res.list.length, 2, '不应塞入无关菜: ' + res.list.map(x => x.r.name).join(','));
   res.list.forEach(x => assert(x.r.main.some(m => m.name === '鸡翅')));
+});
+test('川菜冷拌铁律：所有家常凉菜步骤/简介不含热油泼炒', () => {
+  const cold = recipes.filter(r => r.category === '家常凉菜');
+  assert(cold.length >= 50, '凉菜数量 ' + cold.length);
+  cold.forEach(r => {
+    const txt = r.steps.map(s => s.text).join(' ') + ' ' + r.desc;
+    assert(!/泼|热油|油烧热|油烧至|冒烟|趁热|锅倒油|爆炒|翻炒|煎至/.test(txt),
+      r.name + ' 不应出现热油/炒煎词');
+  });
 });
 test('只选柿子：list 为空（不推无关菜），partial 含黄桂柿子饼，建议含面粉', () => {
   const res = rec(['柿子']);

@@ -16,7 +16,8 @@ JS_DIR = os.path.join(ROOT, "js")
 
 PARTS = [
     "part-A.json", "part-B.json", "part-C.json", "part-D.json", "part-E.json", "part-F.json",
-    "part-G.json", "part-H.json", "part-I.json", "part-J.json", "part-K.json", "part-L.json"
+    "part-G.json", "part-H.json", "part-I.json", "part-J.json", "part-K.json", "part-L.json",
+    "part-M.json", "part-N.json", "part-O.json", "part-P.json", "part-Q.json", "part-R.json"
 ]
 
 CATS = {

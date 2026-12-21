@@ -246,6 +246,12 @@
       + '<path d="M16 16c2.5-2.5 5.5-2.5 8 0 2.5-2.5 5.5-2.5 8 0-1.5 3-4.5 4.2-8 2.8-3.5 1.4-6.5.2-8-2.8z" fill="#5B8F3B"/>'
       + '<path d="M24 14v-3.5" stroke="#5E4025" stroke-width="2.8"/>',
 
+    '豌豆尖': '<path d="M24 40V18M24 31l-9-8M24 26l9-8" stroke="#4FA642" stroke-width="2.4"/>'
+      + '<ellipse cx="14" cy="22" rx="5.5" ry="3.8" transform="rotate(-28 14 22)" fill="#7AD15E"/>'
+      + '<ellipse cx="34" cy="18" rx="5.5" ry="3.8" transform="rotate(28 34 18)" fill="#68C44F"/>'
+      + '<path d="M24 18c-3-4-2-9 2-9 3 0 4 5-2 9z" fill="#92DF72"/>'
+      + '<path d="M24 14c3-5 8-5 9-2" stroke="#4FA642" stroke-width="1.6"/>',
+
     /* ============ 肉蛋 (29) ============ */
     '五花肉': '<path d="M9 21l24-8 7 8v12l-24 8-7-8V21z" fill="#DE6B63"/>'
       + '<path d="M9 21l24-8 7 8-24 8-7-8z" fill="#FDE9DF"/>'
@@ -351,6 +357,10 @@
 
     '鸡爪': '<path d="M24 38V24M24 24L13 15M24 24l11-9M24 24V10" stroke="#E8B87E" stroke-width="5.2"/>'
       + '<circle cx="13" cy="14" r="2.3" fill="#E8B87E"/><circle cx="24" cy="9.5" r="2.3" fill="#E8B87E"/><circle cx="35" cy="14" r="2.3" fill="#E8B87E"/>',
+
+    '鸡胗': '<path d="M12 29c-2-7 4-15 12-15s14 7 12 14c-1 6-6 9-12 7-6 2-11-1-12-6z" fill="#B5494F"/>'
+      + '<path d="M17 20c3 3 11 3 14 0" stroke="#E0B6B8" stroke-width="2.6"/>'
+      + '<path d="M19 29c2-2 8-2 10 0" stroke="#8C2F35" stroke-width="1.8"/>',
 
     '鸡蛋': '<ellipse cx="19" cy="24" rx="10" ry="13" fill="#F9E5C9"/>'
       + '<ellipse cx="16" cy="19" rx="2.5" ry="4" transform="rotate(15 16 19)" fill="#FFFDF8" stroke="none"/>'
@@ -459,6 +469,17 @@
     '素鸡': '<ellipse cx="22" cy="26" rx="12" ry="9.5" transform="rotate(-18 22 26)" fill="#F3E5C2"/>'
       + '<ellipse cx="28" cy="28" rx="9" ry="7" transform="rotate(-12 28 28)" fill="#E6C98C"/>'
       + '<path d="M24 28c2-2 6-2 7 0s-2 3-4 2" stroke="#B69155" stroke-width="1.6"/>',
+
+    '魔芋': '<rect x="10" y="17" width="18" height="17" rx="3" fill="#8C8B88"/>'
+      + '<rect x="20" y="21" width="18" height="16" rx="3" fill="#A6A39D"/>'
+      + '<circle cx="15" cy="22" r="1" fill="#4A4946" stroke="none"/><circle cx="25" cy="27" r="1.1" fill="#4A4946" stroke="none"/>'
+      + '<circle cx="32" cy="31" r="1" fill="#4A4946" stroke="none"/><circle cx="28" cy="24" r=".9" fill="#5E5C58" stroke="none"/>'
+      + '<circle cx="14" cy="30" r=".9" fill="#5E5C58" stroke="none"/><circle cx="23" cy="33" r="1" fill="#4A4946" stroke="none"/>',
+
+    '面筋': '<circle cx="20" cy="24" r="9.5" fill="#D59A54"/>'
+      + '<circle cx="30" cy="29" r="9.5" fill="#C48742"/>'
+      + '<path d="M16 21c2-2 5-2 7 0M26 26c2-1 5-1 7 1M24 33c3 1 6 0 8-2" stroke="#9C6528" stroke-width="1.5"/>'
+      + '<circle cx="18" cy="26" r="1.1" fill="#F2C98A" stroke="none"/><circle cx="32" cy="25" r="1.2" fill="#F2C98A" stroke="none"/>',
 
     /* ============ 菌菇 (9) ============ */
     '香菇': '<path d="M20 26v12c0 1.5 8 1.5 8 0V26z" fill="#EFE4D0"/>'
@@ -586,6 +607,12 @@
       + '<path d="M10 27c2-9 7-13 14-13s12 4 14 13" fill="#FFF8E8"/>'
       + '<circle cx="24" cy="24" r="7" stroke="#DCAA62" stroke-width="2.2" fill="none"/>',
 
+    '凉粉': '<path d="M9 21l15-7 15 7v11l-15 8-15-8V21z" fill="#EDEBE3"/>'
+      + '<path d="M9 21l15-7 15 7-15 7-15-7z" fill="#FCFCF8"/>'
+      + '<path d="M17 17.5l14 7M24 28v12" stroke="#D1CCC0" stroke-width="1.4"/>'
+      + '<path d="M9 21l15-7 15 7v11l-15 8-15-8V21z" fill="none"/>'
+      + '<path d="M12 24c4 1 6 3 9 2" stroke="#FFFFFF" stroke-width="1.8" opacity=".8"/>',
+
     /* ============ 其他 (22) ============ */
     '花生': '<path d="M15 35c-5-2-6-9-1-13 2-2 4-3 5-5 1-3 3-6 7-7 6-1 11 4 10 10-1 3-3 5-5 6-2 2-3 4-5 6-3 4-7 5-11 3z" fill="#DEAC6E"/>'
       + '<path d="M16 25l3 3M22 19l4 4M20 31l4-4" stroke="#B68346" stroke-width="1.4"/>',
@@ -674,7 +701,12 @@
     '芝士': '<path d="M10 24L33 13l5 11v13H10V24z" fill="#F7C234"/>'
       + '<path d="M10 24L33 13l5 11H10z" fill="#FFE066"/>'
       + '<circle cx="19" cy="31" r="2.6" fill="#D9981A"/><circle cx="30" cy="30" r="3.1" fill="#D9981A"/>'
-      + '<circle cx="26" cy="20" r="1.8" fill="#E3AA1F" stroke="none"/>'
+      + '<circle cx="26" cy="20" r="1.8" fill="#E3AA1F" stroke="none"/>',
+
+    '黄豆': '<circle cx="17" cy="26" r="6" fill="#ECC355"/>'
+      + '<circle cx="29" cy="20" r="6" fill="#F4D26A"/>'
+      + '<circle cx="28" cy="32" r="6" fill="#DFB442"/>'
+      + '<path d="M14.5 23.5c1.5-1 3-1 4 0M26.5 17.5c1.5-1 3-1 4 0M25.5 29.5c1.5-1 3-1 4 0" stroke="#FFF4C4" stroke-width="1.5"/>'
   };
 
   /* 分类标签图标 */
