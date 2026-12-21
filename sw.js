@@ -1,5 +1,5 @@
 /* 今天吃啥 · Service Worker（离线缓存） */
-const CACHE = 'jzc-recipes-v4';
+const CACHE = 'jzc-recipes-v5';
 const ASSETS = [
   './',
   './index.html',
