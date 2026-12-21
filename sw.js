@@ -1,5 +1,5 @@
-/* 今天吃啥 · Service Worker（离线缓存） */
-const CACHE = 'jzc-recipes-v5';
+/* 今天吃啥 · Service Worker（网络优先，离线回退缓存） */
+const CACHE = 'jzc-recipes-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -35,16 +35,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // 网络优先：有网时始终拿最新版，断网时回退离线缓存
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const fromNetwork = fetch(req).then((resp) => {
-        if (resp && resp.status === 200 && resp.type === 'basic') {
-          const copy = resp.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-        }
-        return resp;
-      }).catch(() => cached || caches.match('./index.html'));
-      return cached || fromNetwork;
-    })
+    fetch(req, { cache: 'no-cache' }).then((resp) => {
+      if (resp && resp.status === 200 && resp.type === 'basic') {
+        const copy = resp.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy));
+      }
+      return resp;
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => cached || caches.match('./index.html')))
   );
 });
